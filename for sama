@@ -1,0 +1,131 @@
+local hearts = {}
+local spawnTimer = 0
+local messages = {
+  "أحبك — Love Sama",
+  "كل نبضة قلب تقول لك إنك الأقرب",
+  "اضغط أو المس الشاشة لإرسال قلوب"
+}
+local msgIndex = 1
+local pulseTime = 0
+
+local function drawHeart(x, y, size, rotation, alpha, color)
+  love.graphics.push()
+  love.graphics.translate(x, y)
+  love.graphics.rotate(rotation)
+  love.graphics.scale(size / 24, size / 24)
+
+  love.graphics.setColor(color[1], color[2], color[3], alpha)
+  -- قلب بسيط مرسوم بمضلع ناعم
+  local vertices = {
+    0, 10,
+    -14, -2,
+    -14, -10,
+    -7, -15,
+    0, -9,
+    7, -15,
+    14, -10,
+    14, -2
+  }
+  love.graphics.polygon("fill", vertices)
+  love.graphics.circle("fill", -7, -10, 7.2)
+  love.graphics.circle("fill", 7, -10, 7.2)
+
+  love.graphics.pop()
+end
+
+local function spawnHeart(x, y, burst)
+  local palette = {
+    {1.00, 0.25, 0.45},
+    {1.00, 0.55, 0.72},
+    {0.96, 0.16, 0.38},
+    {1.00, 0.78, 0.85}
+  }
+  local w = love.graphics.getWidth()
+  local h = love.graphics.getHeight()
+
+  table.insert(hearts, {
+    x = x or love.math.random(30, math.max(40, w - 30)),
+    y = y or (h + 30),
+    vy = burst and love.math.random(-260, -130) or love.math.random(-110, -55),
+    vx = love.math.random(-35, 35),
+    size = burst and love.math.random(18, 34) or love.math.random(14, 26),
+    rot = love.math.random() * 0.5 - 0.25,
+    vRot = (love.math.random() - 0.5) * 1.4,
+    alpha = 1.0,
+    life = 0,
+    maxLife = burst and love.math.random(1.8, 3.0) or love.math.random(4.0, 7.0),
+    color = palette[love.math.random(#palette)]
+  })
+end
+
+function love.load()
+  love.window.setTitle("Love Sama ❤️")
+  love.window.setMode(480, 800, { resizable = true })
+  for i = 1, 12 do
+    spawnHeart(nil, love.math.random(100, 750), false)
+  end
+end
+
+function love.update(dt)
+  pulseTime = pulseTime + dt * 4.5
+  spawnTimer = spawnTimer + dt
+
+  if spawnTimer >= 0.35 then
+    spawnTimer = 0
+    spawnHeart(nil, nil, false)
+  end
+
+  for i = #hearts, 1, -1 do
+    local h = hearts[i]
+    h.life = h.life + dt
+    h.x = h.x + h.vx * dt + math.sin(h.life * 2.2) * 12 * dt
+    h.y = h.y + h.vy * dt
+    h.rot = h.rot + h.vRot * dt
+
+    local progress = h.life / h.maxLife
+    h.alpha = math.max(0, 1 - progress)
+
+    if h.life >= h.maxLife then
+      table.remove(hearts, i)
+    end
+  end
+end
+
+function love.draw()
+  local w = love.graphics.getWidth()
+  local h = love.graphics.getHeight()
+
+  -- خلفية متدرجة ناعمة
+  for y = 0, h, 4 do
+    local t = y / math.max(1, h)
+    love.graphics.setColor(1.0 - t * 0.12, 0.58 - t * 0.25, 0.72 - t * 0.15)
+    love.graphics.rectangle("fill", 0, y, w, 4)
+  end
+
+  -- القلوب الطائرة
+  for _, heart in ipairs(hearts) do
+    drawHeart(heart.x, heart.y, heart.size, heart.rot, heart.alpha, heart.color)
+  end
+
+  -- قلب مركزي ينبض
+  local scale = 1 + math.sin(pulseTime) * 0.08
+  love.graphics.push()
+  love.graphics.translate(w / 2, h * 0.42)
+  love.graphics.scale(scale, scale)
+  drawHeart(0, 0, 95, 0, 0.95, {1, 1, 1})
+  love.graphics.pop()
+
+  -- النص الرئيسي
+  love.graphics.setColor(1, 1, 1, 1)
+  love.graphics.printf("LOVE SAMA", 0, h * 0.54, w, "center")
+  love.graphics.printf(messages[msgIndex], 20, h * 0.60, w - 40, "center")
+end
+
+function love.mousepressed(x, y, button)
+  if button == 1 then
+    msgIndex = (msgIndex % #messages) + 1
+    for i = 1, 14 do
+      spawnHeart(x, y, true)
+    end
+  end
+end
